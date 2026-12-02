@@ -10,12 +10,16 @@ from notifications.models import Notification
 
 def ensure_tables():
     try:
-        Task.objects.exists()
+        from django.contrib.auth.models import User
+        if not User.objects.filter(username='demo').exists() or (
+            not Task.objects.exists() and not Category.objects.exists()
+        ):
+            call_command('seed_data', verbosity=0)
     except (OperationalError, ProgrammingError):
         try:
-            call_command('migrate', interactive=False)
+            call_command('migrate', interactive=False, verbosity=0)
             try:
-                call_command('seed_data')
+                call_command('seed_data', verbosity=0)
             except Exception:
                 pass
         except Exception:

@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # 🚀 TaskFlow — Trip & Task Planner
 
 A modern, high-performance **Single-User Trip & Task Planner** built with a responsive **React + Vite** frontend and a robust **Django REST Framework** backend with SQLite.
@@ -270,7 +269,18 @@ All endpoints accept and return JSON with standard HTTP status codes:
 
 ---
 
+## ☁️ Deploying on Render (Production)
+
+TaskFlow includes root-level Render deployment configuration (`app.py`, `render.yaml`, `Procfile`, `build.sh`, `.python-version`) so it works out of the box on Render:
+
+1. **Build Command**: `bash build.sh` (or `pip install -r requirements.txt && python manage.py collectstatic --no-input && python manage.py migrate --no-input && python manage.py seed_data`)
+2. **Start Command**: `gunicorn app:app --bind 0.0.0.0:$PORT`
+3. **Environment Variables** (set in Render Dashboard):
+   - `DEBUG`: `False`
+   - `SECRET_KEY`: Strong random secret key
+   - `DATABASE_URL` *(optional)*: MySQL / TiDB Cloud connection string (e.g. `mysql+pymysql://user:pass@host:4000/taskflow_db?ssl_verify_cert=true`). Falls back to SQLite automatically if omitted.
+4. **Demo Access**: Click **1-Click Demo Login** (`demo` / `demo123`) on `/login/` to explore the pre-loaded 12-task trip & task workspace.
+
+---
+
 🎉 **You are all set! Enjoy organizing your tasks and trips with TaskFlow.**
-=======
-# task-management-system
->>>>>>> 90c28c58ec6be113e9241c9166a23bdc2dae30fe

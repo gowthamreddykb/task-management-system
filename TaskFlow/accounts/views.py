@@ -15,16 +15,22 @@ from .models import UserProfile
 # --------------------------------------------------------------------------
 def auto_migrate_if_needed():
     """
-    Checks if database tables exist. If missing, automatically runs migrate
-    and seed_data so the user never encounters 'no such table: auth_user'.
+    Checks if database tables exist and contain initial demo data.
+    Automatically runs migrate and seed_data when needed so the app never
+    fails on a fresh database or lands on an empty demo workspace.
     """
     try:
-        User.objects.exists()
+        from tasks.models import Task
+        from categories.models import Category
+        has_demo = User.objects.filter(username='demo').exists()
+        has_data = Task.objects.exists() or Category.objects.exists()
+        if not has_demo or not has_data:
+            call_command('seed_data', verbosity=0)
     except (OperationalError, ProgrammingError):
         try:
-            call_command('migrate', interactive=False)
+            call_command('migrate', interactive=False, verbosity=0)
             try:
-                call_command('seed_data')
+                call_command('seed_data', verbosity=0)
             except Exception:
                 pass
         except Exception:
@@ -54,8 +60,14 @@ def login_view(request):
             messages.error(request, 'Please provide both username and password.')
             return render(request, 'accounts/login.html')
 
-        # Auto-provision and authenticate demo user instantly
+        # Auto-provision and authenticate demo user instantly with sample data
         if username.lower() == 'demo' and password == 'demo123':
+            from tasks.models import Task
+            from categories.models import Category
+            if not User.objects.filter(username='demo').exists() or (
+                Task.objects.count() == 0 and Category.objects.count() == 0
+            ):
+                call_command('seed_data', verbosity=0)
             demo_user = User.objects.filter(username='demo').first()
             if not demo_user:
                 demo_user = User.objects.create_user(

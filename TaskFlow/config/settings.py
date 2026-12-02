@@ -1,13 +1,22 @@
 """
 Django settings for TaskFlow project.
 Provides full functionality for Trip & Task Planner system.
+Supports both zero-config SQLite (local/fallback) and MySQL/TiDB Cloud via DATABASE_URL.
 """
 
 import os
+import sys
+import urllib.parse
 from pathlib import Path
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+REPO_ROOT = BASE_DIR.parent
+
+# Load environment variables from repo root .env or TaskFlow/.env if present
+load_dotenv(REPO_ROOT / '.env')
+load_dotenv(BASE_DIR / '.env')
 
 # Quick-start development settings - unsuitable for production
 SECRET_KEY = os.getenv(
@@ -15,10 +24,27 @@ SECRET_KEY = os.getenv(
     'django-insecure-taskflow-trip-planner-key-for-local-development-secret-12345'
 )
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv('DEBUG', 'True').lower() in ('true', '1', 'yes')
+# Default DEBUG to False on Render, True locally unless overridden
+_default_debug = 'False' if os.getenv('RENDER') else 'True'
+DEBUG = os.getenv('DEBUG', _default_debug).lower() in ('true', '1', 'yes')
 
-ALLOWED_HOSTS = ['*']
+_hosts_env = os.getenv('ALLOWED_HOSTS', '*')
+ALLOWED_HOSTS = [h.strip() for h in _hosts_env.split(',') if h.strip()] or ['*']
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+]
+RENDER_EXTERNAL_HOSTNAME = os.getenv('RENDER_EXTERNAL_HOSTNAME')
+if RENDER_EXTERNAL_HOSTNAME:
+    _render_origin = f'https://{RENDER_EXTERNAL_HOSTNAME}'
+    if _render_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_render_origin)
+if 'https://*.onrender.com' not in CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS.append('https://*.onrender.com')
+
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # Application definition
 INSTALLED_APPS = [
@@ -76,13 +102,52 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 ASGI_APPLICATION = 'config.asgi.application'
 
-# Database
-# Default to SQLite for zero-config localhost operation
-DATABASES = {
-    'default': {
+
+def _build_database_config():
+    """Configure MySQL/TiDB Cloud from DATABASE_URL or fallback to SQLite."""
+    if 'test' in sys.argv and os.getenv('TEST_USE_LIVE_DB', '').lower() not in ('true', '1', 'yes'):
+        return {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': ':memory:',
+        }
+
+    db_url = os.getenv('DATABASE_URL', '').strip()
+    if db_url.startswith(('mysql://', 'mysql+pymysql://')):
+        parsed = urllib.parse.urlparse(db_url)
+        query = urllib.parse.parse_qs(parsed.query)
+        options = {
+            'charset': 'utf8mb4',
+            'connect_timeout': 15,
+        }
+        ssl_requested = (
+            query.get('ssl_verify_cert', [''])[0].lower() in ('true', '1', 'yes')
+            or query.get('ssl', [''])[0].lower() in ('true', '1', 'yes')
+            or (parsed.hostname and 'tidbcloud.com' in parsed.hostname)
+        )
+        if ssl_requested:
+            options['ssl_verify_cert'] = True
+            options['ssl_verify_identity'] = True
+
+        return {
+            'ENGINE': 'django.db.backends.mysql',
+            'NAME': parsed.path.lstrip('/'),
+            'USER': urllib.parse.unquote(parsed.username or ''),
+            'PASSWORD': urllib.parse.unquote(parsed.password or ''),
+            'HOST': parsed.hostname or 'localhost',
+            'PORT': str(parsed.port or 3306),
+            'CONN_MAX_AGE': 30,
+            'CONN_HEALTH_CHECKS': True,
+            'OPTIONS': options,
+        }
+
+    return {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
     }
+
+
+DATABASES = {
+    'default': _build_database_config()
 }
 
 # Password validation
@@ -103,6 +168,7 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static'] if (BASE_DIR / 'static').exists() else []
+WHITENOISE_USE_FINDERS = True
 
 # Media files
 MEDIA_URL = '/media/'

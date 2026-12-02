@@ -1,6 +1,10 @@
 node_modules/
 venv/
 .venv/
+tms_venv/
+__pycache__/
+*.pyc
+staticfiles/
 build/
 dist/
 coverage/

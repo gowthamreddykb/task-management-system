@@ -4,6 +4,7 @@ from rest_framework.decorators import action, api_view
 from rest_framework.response import Response
 from .models import Task
 from .serializers import TaskSerializer
+from .management.commands.seed_data import seed_demo_workspace
 
 class TaskViewSet(viewsets.ModelViewSet):
     queryset = Task.objects.all().select_related('category', 'assigned_to')
@@ -75,4 +76,15 @@ def task_statistics_view(request):
         'overdue': overdue,
         'urgent': urgent,
         'completion_rate': completion_rate,
+    })
+
+
+@api_view(['POST'])
+def reset_demo_workspace_view(request):
+    """Restores the workspace to the rich pre-populated demo dataset."""
+    created_count = seed_demo_workspace(reset=True)
+    return Response({
+        'status': 'reset',
+        'tasks_created': created_count,
+        'total_tasks': Task.objects.count(),
     })
