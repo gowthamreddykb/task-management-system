@@ -4,6 +4,8 @@ from django.contrib.auth.models import User
 from django.contrib import messages
 from django.db.utils import OperationalError, ProgrammingError
 from django.core.management import call_command
+from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
@@ -40,6 +42,19 @@ def auto_migrate_if_needed():
 # Web Views (HTML Login, Register, Logout)
 # --------------------------------------------------------------------------
 
+def csrf_failure_view(request, reason=''):
+    """
+    Friendly handler when a stale browser tab submits an expired CSRF token.
+    Redirects auth form submissions cleanly back to /login/ with a fresh token.
+    """
+    if request.path in ('/login/', '/register/', '/accounts/login/', '/accounts/register/'):
+        messages.error(request, 'Session refreshed. Please click Sign In or 1-Click Demo Login again.')
+        return redirect('login')
+    return render(request, '403.html', {'reason': reason}, status=403)
+
+
+@never_cache
+@ensure_csrf_cookie
 def login_view(request):
     """
     Renders login screen or logs in user via session.
@@ -106,6 +121,8 @@ def login_view(request):
     return render(request, 'accounts/login.html')
 
 
+@never_cache
+@ensure_csrf_cookie
 def register_view(request):
     """
     Renders register screen and creates a new user account.

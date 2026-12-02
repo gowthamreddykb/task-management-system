@@ -80,3 +80,40 @@ class DeploymentAndDemoTests(TestCase):
         self.assertEqual(Category.objects.count(), 5)
         self.assertEqual(Notification.objects.count(), 5)
         self.assertTrue(User.objects.filter(username='demo').exists())
+
+    def test_render_https_csrf_login_and_stale_csrf_redirect(self):
+        import re
+        csrf_client = Client(enforce_csrf_checks=True)
+        get_resp = csrf_client.get(
+            '/login/',
+            HTTP_HOST='task-management-system-kj0x.onrender.com',
+            HTTP_X_FORWARDED_PROTO='https',
+        )
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertIn('csrftoken', get_resp.cookies)
+        match = re.search(rb'name="csrfmiddlewaretoken" value="([^"]+)"', get_resp.content)
+        self.assertIsNotNone(match)
+        token = match.group(1).decode()
+
+        post_resp = csrf_client.post(
+            '/login/',
+            {'username': 'demo', 'password': 'demo123', 'csrfmiddlewaretoken': token},
+            HTTP_HOST='task-management-system-kj0x.onrender.com',
+            HTTP_ORIGIN='https://task-management-system-kj0x.onrender.com',
+            HTTP_REFERER='https://task-management-system-kj0x.onrender.com/login/',
+            HTTP_X_FORWARDED_PROTO='https',
+        )
+        self.assertEqual(post_resp.status_code, 302)
+        self.assertEqual(post_resp['Location'], '/')
+
+        # Stale/missing CSRF on /login/ redirects cleanly instead of raw 403
+        stale_resp = csrf_client.post(
+            '/login/',
+            {'username': 'demo', 'password': 'demo123'},
+            HTTP_HOST='task-management-system-kj0x.onrender.com',
+            HTTP_ORIGIN='https://task-management-system-kj0x.onrender.com',
+            HTTP_REFERER='https://task-management-system-kj0x.onrender.com/login/',
+            HTTP_X_FORWARDED_PROTO='https',
+        )
+        self.assertEqual(stale_resp.status_code, 302)
+        self.assertIn('/login/', stale_resp['Location'])
