@@ -11,8 +11,10 @@ from notifications.models import Notification
 def ensure_tables():
     try:
         from django.contrib.auth.models import User
-        if not User.objects.filter(username='demo').exists() or (
-            not Task.objects.exists() and not Category.objects.exists()
+        if (
+            not User.objects.filter(username='demo').exists()
+            or not Task.objects.exists()
+            or not Category.objects.exists()
         ):
             call_command('seed_data', verbosity=0)
     except (OperationalError, ProgrammingError):

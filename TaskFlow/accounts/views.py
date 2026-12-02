@@ -23,7 +23,7 @@ def auto_migrate_if_needed():
         from tasks.models import Task
         from categories.models import Category
         has_demo = User.objects.filter(username='demo').exists()
-        has_data = Task.objects.exists() or Category.objects.exists()
+        has_data = Task.objects.exists() and Category.objects.exists()
         if not has_demo or not has_data:
             call_command('seed_data', verbosity=0)
     except (OperationalError, ProgrammingError):

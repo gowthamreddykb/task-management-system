@@ -43,9 +43,11 @@ def _bootstrap_production_state():
         except (OperationalError, ProgrammingError):
             call_command('migrate', interactive=False, verbosity=0)
 
-        # Seed rich demo data if workspace is empty or demo user is missing
-        if not User.objects.filter(username='demo').exists() or (
-            Task.objects.count() == 0 and Category.objects.count() == 0
+        # Seed rich demo data if workspace is missing demo user, tasks, or categories
+        if (
+            not User.objects.filter(username='demo').exists()
+            or Task.objects.count() == 0
+            or Category.objects.count() == 0
         ):
             call_command('seed_data', verbosity=0)
     except Exception as exc:
